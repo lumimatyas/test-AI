@@ -1,0 +1,432 @@
+
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roboțelul isteț – joc pentru copii (3–6 ani)</title>
+  <style>
+    :root{
+      --bg:#f7fbff;--panel:#ffffff;--accent:#4c8bf5;--accent-2:#36c;--ok:#1aa66a;--bad:#e45757;--text:#1f2937;--muted:#6b7280;--shadow:0 10px 24px rgba(0,0,0,.08);
+    }
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}    
+    .app{max-width:980px;margin:0 auto;padding:16px 16px 64px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 0}
+    .title{display:flex;gap:12px;align-items:center}
+    .title h1{font-size:clamp(22px,3.8vw,34px);margin:0}
+    .card{background:var(--panel);border-radius:18px;box-shadow:var(--shadow);padding:20px;margin:10px 0}
+    .home-actions{display:grid;grid-template-columns:1fr;gap:12px}
+    button{font-size:18px;border:none;border-radius:14px;padding:14px 18px;background:var(--accent);color:#fff;cursor:pointer}
+    button.secondary{background:#e9eefc;color:#123}
+    button.ghost{background:transparent;border:2px solid #d7def2;color:#123}
+    button.big{font-size:22px;padding:18px}
+    .pill{background:#eef5ff;color:#123;padding:8px 12px;border-radius:999px;font-size:14px}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .spread{display:flex;justify-content:space-between;align-items:center}
+
+    .question{display:grid;gap:18px}
+    .q-text{font-size:clamp(20px,3.2vw,28px);font-weight:700}
+    .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+    .option{background:#f8fbff;border:3px solid #e4ecff;border-radius:18px;padding:16px;display:flex;gap:12px;align-items:center;min-height:96px;cursor:pointer;transition:.15s}
+    .option:hover{transform:translateY(-2px)}
+    .option[aria-pressed="true"], .option.selected{border-color:var(--accent)}
+    .opt-emoji{font-size:44px}
+    .opt-label{font-size:22px;font-weight:700}
+    .feedback{border-radius:16px;padding:14px}
+    .good{background:#e8fbf2;color:#064e3b}
+    .bad{background:#ffefef;color:#6b1111}
+
+    .progress{display:flex;gap:8px}
+    .dot{width:14px;height:14px;border-radius:50%;background:#dbe5ff}
+    .dot.active{background:var(--accent)}
+    .dot.done{background:var(--ok)}
+
+    .bar{height:12px;border-radius:999px;background:#e7eefc;overflow:hidden}
+    .bar > span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7aa7ff);width:0}
+
+    .footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e7eefc;box-shadow:0 -8px 24px rgba(0,0,0,.05);padding:10px 16px}
+
+    /* Confetti canvas */
+    #confetti{position:fixed;inset:0;pointer-events:none}
+
+    .settings{display:grid;gap:12px}
+    .toggle{display:flex;justify-content:space-between;align-items:center;background:#f4f7ff;border:2px solid #e4ecff;border-radius:14px;padding:10px 12px}
+
+    .guide h3{margin:.2em 0}
+    .guide ul{margin-top:0}
+
+    .diploma{display:grid;place-items:center;text-align:center;gap:12px;padding:24px;border:6px solid #dfe8ff;border-radius:20px;background:linear-gradient(180deg,#fff, #f7fbff)}
+    .diploma h2{font-size:30px;margin:0}
+    .badge{font-size:60px}
+    .name-input{font-size:22px;padding:10px 12px;border-radius:12px;border:2px solid #cfe0ff}
+
+    @media (min-width:700px){
+      .home-actions{grid-template-columns:1fr 1fr 1fr}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div class="app">
+    <header>
+      <div class="title">
+        <div class="badge">🤖</div>
+        <h1>Roboțelul isteț – joc pentru copii (3–6 ani)</h1>
+      </div>
+      <div class="row">
+        <span class="pill" id="status-sound">🔊 Sunet: Pornit</span>
+        <span class="pill" id="status-tts">🗣️ Citire: Oprit</span>
+      </div>
+    </header>
+
+    <!-- HOME -->
+    <section id="home" class="card">
+      <div class="row spread">
+        <div>
+          <h2 style="margin:.2em 0">Bun venit!</h2>
+          <p style="margin:0;color:var(--muted);max-width:60ch">Un joc simplu și vesel despre ce poate face inteligența artificială. Potrivit pentru grădiniță și clasa pregătitoare.</p>
+        </div>
+      </div>
+      <div class="home-actions">
+        <button class="big" onclick="startGame()">▶️ Începe jocul</button>
+        <button class="secondary" onclick="showSection('settings')">⚙️ Setări</button>
+        <button class="ghost" onclick="showSection('guide')">📘 Ghid pentru adult</button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" class="card" style="display:none">
+      <h2 style="margin-top:0">Setări</h2>
+      <div class="settings">
+        <div class="toggle"><span>Sunet feedback</span><button onclick="toggleSound()" id="btn-sound">Pornit</button></div>
+        <div class="toggle"><span>Citesc întrebările cu voce</span><button onclick="toggleTTS()" id="btn-tts">Oprit</button></div>
+        <div class="toggle"><span>Mod mare contrast</span><button onclick="toggleContrast(this)">Normal</button></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" onclick="showSection('home')">⟵ Înapoi</button>
+        <button onclick="startGame()">▶️ Începe</button>
+      </div>
+    </section>
+
+    <!-- GUIDE -->
+    <section id="guide" class="card guide" style="display:none">
+      <h2 style="margin-top:0">Ghid pentru adult / educator</h2>
+      <h3>Obiectiv</h3>
+      <p>Copiii identifică diferența dintre oameni și roboți, înțeleg că unele obiecte (telefoane, roboți) pot „învăța” și pot ajuta la treburi simple.</p>
+      <h3>Sfaturi</h3>
+      <ul>
+        <li>Folosiți butonul „Citire” din Setări pentru a citi întrebările cu voce (română).</li>
+        <li>După fiecare răspuns corect, întrebați: „Cum te-ar putea ajuta pe tine un roboțel?”</li>
+        <li>Integrați culoare și forme: rugați copilul să găsească „butonul albastru rotund” etc.</li>
+      </ul>
+      <button class="ghost" onclick="showSection('home')">⟵ Înapoi</button>
+    </section>
+
+    <!-- GAME -->
+    <section id="game" class="card" style="display:none">
+      <div class="spread">
+        <div class="progress" id="dots"></div>
+        <div class="bar" style="width:40%"><span id="bar" style="width:0%"></span></div>
+      </div>
+      <div class="question" id="q"></div>
+      <div id="fb"></div>
+      <div class="row">
+        <button class="ghost" onclick="resetGame()">🔁 Reia</button>
+        <span style="flex:1"></span>
+        <button id="next" style="display:none" onclick="nextQuestion()">Înainte ⟶</button>
+      </div>
+    </section>
+
+    <!-- RESULT -->
+    <section id="result" class="card" style="display:none">
+      <div class="diploma">
+        <div class="badge">🏅</div>
+        <h2>Diplomă de mic explorator AI</h2>
+        <label for="nume" style="font-size:16px;color:var(--muted)">Numele copilului (opțional)</label>
+        <input id="nume" class="name-input" placeholder="Ex.: Ioana" />
+        <p id="score" style="font-size:22px;margin:6px 0">Scor: 0/5</p>
+        <p style="margin:0;color:var(--muted)" id="date"></p>
+        <div class="row">
+          <button onclick="window.print()">🖨️ Tipărește diploma</button>
+          <button class="secondary" onclick="resetGame()">🔁 Joacă din nou</button>
+          <button class="ghost" onclick="showSection('home')">🏠 Acasă</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ---- State & Data ----
+    const qs = [
+      {
+        id:1,
+        text:"Care dintre acestea poate vorbi cu tine și învăța lucruri noi?",
+        type:"single",
+        options:[
+          {emoji:"🧸", label:"Ursulețul", correct:false, alt:"ursuleț de pluș"},
+          {emoji:"🤖", label:"Robotul", correct:true, alt:"robot zâmbitor"}
+        ],
+        tts:"Care dintre acestea poate vorbi cu tine și învăța lucruri noi? Ursulețul sau robotul?"
+      },
+      {
+        id:2,
+        text:"Cine este un om?",
+        type:"single",
+        options:[
+          {emoji:"👧", label:"Copilul", correct:true, alt:"copil"},
+          {emoji:"🤖", label:"Robotul", correct:false, alt:"robot"}
+        ],
+        tts:"Cine este un om? Copilul sau robotul?"
+      },
+      {
+        id:3,
+        text:"Ce poate face un robot inteligent?",
+        type:"single",
+        options:[
+          {emoji:"😴", label:"Doarme toată ziua", correct:false, alt:"față adormită"},
+          {emoji:"👂💡", label:"Ascultă și învață", correct:true, alt:"ureche și bec"}
+        ],
+        tts:"Ce face un robot inteligent? Doarme toată ziua sau ascultă și învață?"
+      },
+      {
+        id:4,
+        text:"Care dintre ele poate folosi inteligența artificială? ",
+        type:"single",
+        options:[
+          {emoji:"🍎", label:"Mărul", correct:false, alt:"măr"},
+          {emoji:"📱", label:"Telefonul", correct:false, alt:"telefon"},
+          {emoji:"🤖", label:"Robotul", correct:true, alt:"robot"}
+        ],
+        tts:"Care dintre ele poate folosi inteligența artificială?"
+      },
+      {
+        id:5,
+        text:"Cum ne pot ajuta roboții?",
+        type:"single",
+        options:[
+          {emoji:"🧹", label:"La curățenie", correct:true, alt:"mătură"},
+          {emoji:"🏃", label:"Aleargă în locul nostru", correct:false, alt:"om care aleargă"}
+        ],
+        tts:"Cum ne pot ajuta roboții? La curățenie sau aleargă în locul nostru?"
+      }
+    ];
+
+    let idx = 0;
+    let correctCount = 0;
+    let soundOn = true;
+    let ttsOn = false;
+
+    function showSection(id){
+      for(const sec of document.querySelectorAll('section')) sec.style.display='none';
+      document.getElementById(id).style.display='block';
+    }
+
+    function startGame(){
+      idx = 0; correctCount = 0;
+      renderProgress();
+      showSection('game');
+      renderQuestion();
+    }
+
+    function resetGame(){
+      stopTTS();
+      showSection('home');
+    }
+
+    function renderProgress(){
+      const dots = document.getElementById('dots');
+      dots.innerHTML = '';
+      for(let i=0;i<qs.length;i++){
+        const d = document.createElement('div');
+        d.className = 'dot' + (i<idx? ' done' : i===idx? ' active' : '');
+        dots.appendChild(d);
+      }
+      const pct = Math.round((idx/qs.length)*100);
+      document.getElementById('bar').style.width = pct + '%';
+    }
+
+    function renderQuestion(){
+      const q = qs[idx];
+      const qWrap = document.getElementById('q');
+      const fb = document.getElementById('fb');
+      document.getElementById('next').style.display='none';
+      fb.innerHTML = '';
+
+      qWrap.innerHTML = '';
+      const qt = document.createElement('div');
+      qt.className = 'q-text';
+      qt.textContent = q.text;
+      qWrap.appendChild(qt);
+
+      const opts = document.createElement('div');
+      opts.className = 'options';
+
+      q.options.forEach((o, i)=>{
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.setAttribute('aria-pressed','false');
+        btn.onclick = ()=> handleOption(q, btn, i);
+        btn.innerHTML = `<div class="opt-emoji" aria-hidden="true">${o.emoji}</div><div class="opt-label">${o.label}</div>`;
+        opts.appendChild(btn);
+      });
+      qWrap.appendChild(opts);
+
+      if(ttsOn) speak(q.tts);
+    }
+
+    function handleOption(q, el, i){
+      if(q.type==='single'){
+        const chosen = q.options[i];
+        const ok = !!chosen.correct;
+        showFeedback(ok, q, [i]);
+      } else { // multi
+        el.classList.toggle('selected');
+        const selected = [...document.querySelectorAll('.option.selected')].map((b, idx)=>{
+          // map back to index in options by comparing label text content
+          const label = b.querySelector('.opt-label').textContent.trim();
+          return q.options.findIndex(o=>o.label===label);
+        });
+        // Add/refresh a submit button
+        let submit = document.getElementById('submit-multi');
+        if(!submit){
+          submit = document.createElement('button');
+          submit.id='submit-multi';
+          submit.textContent='Gata! Verifică răspunsurile';
+          submit.style.marginTop='8px';
+          document.getElementById('fb').appendChild(submit);
+          submit.onclick = ()=>{
+            const okSet = q.options.map(o=>!!o.correct);
+            const chosenSet = q.options.map((o, idx)=> selected.includes(idx));
+            const ok = okSet.every((v, idx)=> v===chosenSet[idx]);
+            showFeedback(ok, q, selected);
+          };
+        }
+      }
+    }
+
+    function showFeedback(ok, q, selectedIdxs){
+      stopTTS();
+      const fb = document.getElementById('fb');
+      fb.innerHTML = '';
+      const box = document.createElement('div');
+      box.className = 'feedback ' + (ok? 'good':'bad');
+      box.innerHTML = ok ? 'Bravo! 🥳 Răspuns corect!' : 'Hai să mai încercăm. Încearcă altă variantă!';
+      fb.appendChild(box);
+
+      if(ok){
+        correctCount += 1;
+        burstConfetti();
+        beep(true);
+        document.getElementById('next').style.display='inline-block';
+        // disable options
+        for(const b of document.querySelectorAll('.option')) b.disabled = true;
+        // For multi, remove submit
+        const sub = document.getElementById('submit-multi');
+        if(sub) sub.remove();
+      } else {
+        beep(false);
+      }
+    }
+
+    function nextQuestion(){
+      idx++;
+      if(idx>=qs.length){
+        showResult();
+      } else {
+        renderProgress();
+        renderQuestion();
+      }
+    }
+
+    function showResult(){
+      showSection('result');
+      document.getElementById('score').textContent = `Scor: ${correctCount}/${qs.length}`;
+      const d = new Date();
+      const ro = d.toLocaleDateString('ro-RO', {day:'2-digit',month:'long',year:'numeric'});
+      document.getElementById('date').textContent = `Data: ${ro}`;
+    }
+
+    // ---- Audio feedback via Web Audio ----
+    let audioCtx;
+    function beep(isOk){
+      if(!soundOn) return;
+      try{
+        audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        if(isOk){ o.type='triangle'; o.frequency.value=880; } else { o.type='sawtooth'; o.frequency.value=220; }
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.3);
+        o.start(); o.stop(audioCtx.currentTime+0.32);
+      }catch(e){ /* ignore */ }
+    }
+
+    // ---- TTS ----
+    function speak(text){
+      try{
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang='ro-RO';
+        u.rate=0.95; u.pitch=1.0; u.volume=1.0;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      }catch(e){/*no tts*/}
+    }
+    function stopTTS(){ try{ speechSynthesis.cancel(); }catch(e){} }
+
+    function toggleSound(){ soundOn = !soundOn; document.getElementById('btn-sound').textContent = soundOn? 'Pornit':'Oprit'; document.getElementById('status-sound').textContent = '🔊 Sunet: ' + (soundOn? 'Pornit':'Oprit'); }
+    function toggleTTS(){ ttsOn = !ttsOn; document.getElementById('btn-tts').textContent = ttsOn? 'Pornit':'Oprit'; document.getElementById('status-tts').textContent = '🗣️ Citire: ' + (ttsOn? 'Pornit':'Oprit'); }
+    function toggleContrast(btn){
+      const on = document.body.classList.toggle('hc');
+      btn.textContent = on? 'Ridicat':'Normal';
+      if(on){
+        document.documentElement.style.setProperty('--bg','#ffffff');
+        document.documentElement.style.setProperty('--panel','#ffffff');
+        document.documentElement.style.setProperty('--text','#111');
+        document.documentElement.style.setProperty('--accent','#1b73ff');
+      } else {
+        document.documentElement.style.setProperty('--bg','#f7fbff');
+        document.documentElement.style.setProperty('--panel','#ffffff');
+        document.documentElement.style.setProperty('--text','#1f2937');
+        document.documentElement.style.setProperty('--accent','#4c8bf5');
+      }
+    }
+
+    // ---- Confetti ----
+    const canvas = document.getElementById('confetti');
+    const ctx = canvas.getContext('2d');
+    let W, H; let parts=[]; let raf;
+    function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+    window.addEventListener('resize', resize); resize();
+
+    function burstConfetti(){
+      const colors=['#ff6b6b','#ffd93d','#6bcB77','#4d96ff','#b983ff'];
+      for(let i=0;i<100;i++){
+        parts.push({
+          x: W/2, y: H/3, r: Math.random()*6+2,
+          color: colors[(Math.random()*colors.length)|0],
+          vx: (Math.random()-0.5)*6, vy: Math.random()*-6-2, ay: 0.15,
+          life: 60+Math.random()*40
+        });
+      }
+      if(!raf) animate();
+    }
+    function animate(){
+      ctx.clearRect(0,0,W,H);
+      parts.forEach(p=>{
+        p.vy += p.ay; p.x += p.vx; p.y += p.vy; p.life -= 1;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        ctx.fillStyle=p.color; ctx.fill();
+      });
+      parts = parts.filter(p=>p.life>0 && p.y<H+50);
+      if(parts.length){ raf=requestAnimationFrame(animate); } else { cancelAnimationFrame(raf); raf=null; }
+    }
+
+    // Keyboard support: N for next
+    window.addEventListener('keydown', (e)=>{ if(e.key==='n' || e.key==='N'){ const n=document.getElementById('next'); if(n && n.style.display!=='none') n.click(); } });
+
+  </script>
+</body>
+</html>
